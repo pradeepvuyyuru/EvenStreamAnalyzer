@@ -33,7 +33,7 @@ Missing `--file`, missing option values, unknown arguments, and file errors prin
 
 Each input line contains space-separated `key=value` fields. Double quotes keep a value with spaces together, like `msg="Heartbeat OK"`. Extra fields are ignored after parsing. The timestamp is read as a field but does not affect any calculations. Broken fields, unmatched quotes, and duplicate keys cause the line to be skipped.
 
-Sensor readings are grouped by sensor name. The report includes count, minimum, median, average, maximum, and population standard deviation. Population standard deviation divides the sum of squared differences by N, then takes the square root. For an even number of readings, the median is the average of the two middle values. Decimal results are rounded to one decimal place with `Math.round(value * 10) / 10.0`. Whole-number results are written without `.0`, following the written rule in the assignment. Calculations use the original values before rounding.
+Sensor readings are grouped by sensor name. The report includes count, minimum, median, average, maximum, and population standard deviation. Population standard deviation divides the sum of squared differences by N, then takes the square root. For an even number of readings, the median is the average of the two middle values. Decimal results are rounded to one decimal place, with halfway values rounded away from zero. I used Java's built-in BigDecimal for the calculations so large readings do not overflow. Whole-number results are written without `.0`, following the written rule in the assignment. Calculations use the original values before rounding.
 
 Device events are counted by severity and by device. When a device has a tie for its most common severity, the program chooses the highest one: CRITICAL, ERROR, WARN, then INFO. When device events exist, unused severity levels have a count of zero.
 
@@ -45,6 +45,6 @@ If a line happens to match more than one category, the first valid factory wins:
 
 I used Factory to validate fields and create the right record object. I used Strategy for parsing, aggregation, and output. `Main.createAnalyzer()` connects the classes, while `EventStreamAnalyzer` handles the processing loop. The code uses regular classes, loops, lists, and maps.
 
-The design explanation and UML diagram are in `docs/design.pdf`. The editable PlantUML diagram is in `docs/class-diagram.puml`.
+The design explanation and UML diagram are in `docs/design.pdf`.
 
 The JUnit tests cover parsing, classification, all three aggregators, malformed records, empty files, missing categories, JSON formatting, and command-line errors.

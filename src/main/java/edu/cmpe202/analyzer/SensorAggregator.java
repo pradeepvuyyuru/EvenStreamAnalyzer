@@ -1,5 +1,8 @@
 package edu.cmpe202.analyzer;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -30,37 +33,41 @@ public class SensorAggregator implements Aggregator {
             List<Double> values = new ArrayList<>(readings.get(sensor));
             Collections.sort(values);
             int count = values.size();
-            double sum = 0;
+            // BigDecimal keeps large readings from overflowing during calculations.
+            BigDecimal sum = BigDecimal.ZERO;
             for (double value : values) {
-                sum += value;
+                sum = sum.add(BigDecimal.valueOf(value));
             }
-            double average = sum / count;
-            double median = values.get(count / 2);
+            BigDecimal size = BigDecimal.valueOf(count);
+            BigDecimal average = sum.divide(size, MathContext.DECIMAL128);
+            BigDecimal median = BigDecimal.valueOf(values.get(count / 2));
             if (count % 2 == 0) {
-                median = (values.get(count / 2 - 1) + values.get(count / 2)) / 2;
+                BigDecimal lower = BigDecimal.valueOf(values.get(count / 2 - 1));
+                median = lower.add(median).divide(BigDecimal.valueOf(2));
             }
-            double squaredDifferences = 0;
+            BigDecimal squaredDifferences = BigDecimal.ZERO;
             for (double value : values) {
-                double difference = value - average;
-                squaredDifferences += difference * difference;
+                BigDecimal difference = BigDecimal.valueOf(value).subtract(average);
+                squaredDifferences = squaredDifferences.add(difference.multiply(difference));
             }
-            double stdDev = Math.sqrt(squaredDifferences / count);
+            BigDecimal variance = squaredDifferences.divide(size, MathContext.DECIMAL128);
+            BigDecimal stdDev = variance.sqrt(MathContext.DECIMAL128);
             Map<String, Object> stats = new LinkedHashMap<>();
             stats.put("count", count);
-            stats.put("minimum", round(values.get(0)));
+            stats.put("minimum", round(BigDecimal.valueOf(values.get(0))));
             stats.put("median", round(median));
             stats.put("average", round(average));
-            stats.put("maximum", round(values.get(count - 1)));
+            stats.put("maximum", round(BigDecimal.valueOf(values.get(count - 1))));
             stats.put("std_dev", round(stdDev));
             results.put(sensor, stats);
         }
         return results;
     }
 
-    private Number round(double value) {
-        double rounded = Math.round(value * 10) / 10.0;
-        if (rounded >= Long.MIN_VALUE && rounded < Long.MAX_VALUE && rounded == Math.rint(rounded)) {
-            return (long) rounded;
+    private Number round(BigDecimal value) {
+        BigDecimal rounded = value.setScale(1, RoundingMode.HALF_UP);
+        if (rounded.stripTrailingZeros().scale() <= 0) {
+            return rounded.toBigIntegerExact();
         }
         return rounded;
     }

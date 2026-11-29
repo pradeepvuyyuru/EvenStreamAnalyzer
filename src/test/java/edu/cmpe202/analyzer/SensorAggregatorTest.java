@@ -59,4 +59,46 @@ class SensorAggregatorTest {
     void emptySensorReportIsEmptyObject() {
         assertTrue(aggregator.getResults().isEmpty());
     }
+
+    @Test
+    void preservesLargeWholeReadingsInJson() {
+        aggregator.add(new SensorReading("x", 1e20));
+        JsonObject result = stats("x");
+        for (String field : new String[]{"minimum", "median", "average", "maximum"}) {
+            assertEquals("100000000000000000000", result.get(field).toString());
+        }
+        assertEquals(0, result.get("std_dev").getAsDouble());
+    }
+
+    @Test
+    void averagesVeryLargeReadingsWithoutOverflow() {
+        aggregator.add(new SensorReading("x", Double.MAX_VALUE));
+        aggregator.add(new SensorReading("x", Double.MAX_VALUE));
+        JsonObject result = stats("x");
+        assertEquals(Double.MAX_VALUE, result.get("average").getAsDouble());
+        assertEquals(Double.MAX_VALUE, result.get("median").getAsDouble());
+        assertEquals(0, result.get("std_dev").getAsDouble());
+    }
+
+    @Test
+    void calculatesLargePopulationDeviationWithoutOverflow() {
+        aggregator.add(new SensorReading("x", -1e200));
+        aggregator.add(new SensorReading("x", 1e200));
+        JsonObject result = stats("x");
+        assertEquals(0, result.get("average").getAsDouble());
+        assertEquals(0, result.get("median").getAsDouble());
+        assertEquals(1e200, result.get("std_dev").getAsDouble());
+        assertEquals(-1e200, result.get("minimum").getAsDouble());
+        assertEquals(1e200, result.get("maximum").getAsDouble());
+    }
+
+    @Test
+    void keepsSmallReadingsWhenLargeValuesCancel() {
+        aggregator.add(new SensorReading("x", -1e200));
+        aggregator.add(new SensorReading("x", 1));
+        aggregator.add(new SensorReading("x", 1e200));
+        JsonObject result = stats("x");
+        assertEquals(0.3, result.get("average").getAsDouble());
+        assertEquals(1, result.get("median").getAsDouble());
+    }
 }
